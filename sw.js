@@ -1,5 +1,5 @@
 // Service worker: deixa o Cofre abrir sem internet. Não guarda nenhum dado seu.
-const CACHE = 'cofre-v4';
+const CACHE = 'cofre-v5';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'crypto.js', 'sync.js', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 

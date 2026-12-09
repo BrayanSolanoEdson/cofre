@@ -752,9 +752,19 @@
       <p class="muted small">Conecte com seu e-mail pra ter o mesmo cofre no celular e no notebook. A nuvem só recebe o cofre criptografado; o PIN fica em cada aparelho.</p>
       <button class="btn primary" data-action="connectFromSettings">Conectar com e-mail</button></div>`;
     const st = CofreSync.state();
+    if (S.syncConflict && S.mergeMode) return `<div class="card pad stack warn-card" id="sync-card"><p class="title">Juntar os dois cofres</p>
+      <p>Digite a senha mestra do cofre que está na nuvem. As senhas dos dois cofres ficam juntas e, daqui pra frente, todos os aparelhos usam essa senha mestra.</p>
+      <form class="stack" data-form="mergeCloud">
+        <label>Senha mestra do cofre da nuvem<input id="mc-pw" type="password" required autocomplete="off"></label>
+        ${S.mergeError ? `<p class="error">${esc(S.mergeError)}</p>` : ''}
+        <button class="btn orange" type="submit" ${S.mergeBusy ? 'disabled' : ''}>${S.mergeBusy ? 'Juntando…' : 'Juntar os dois cofres'}</button>
+      </form>
+      <button class="link" data-action="mergeCancel">Cancelar</button></div>`;
     if (S.syncConflict) return `<div class="card pad stack warn-card" id="sync-card"><p class="title">A nuvem tem outro cofre</p>
-      <p>O cofre salvo na nuvem foi criado com outra senha mestra. Escolha qual fica:</p>
-      <button class="btn orange" data-action="useCloud">${S.confirmCloud === 'use' ? 'Toque de novo: trocar este aparelho pelo da nuvem' : 'Usar o cofre da nuvem neste aparelho'}</button>
+      <p>O cofre salvo na nuvem foi criado com outra senha mestra. Dá pra juntar os dois sem perder nada:</p>
+      <button class="btn orange" data-action="mergeStart">Juntar os dois cofres (recomendado)</button>
+      <p>Ou fique com um só:</p>
+      <button class="btn" data-action="useCloud">${S.confirmCloud === 'use' ? 'Toque de novo: trocar este aparelho pelo da nuvem' : 'Usar o cofre da nuvem neste aparelho'}</button>
       <button class="btn danger" data-action="overwriteCloud">${S.confirmCloud === 'over' ? 'Toque de novo: apagar o da nuvem' : 'Substituir a nuvem por este aparelho'}</button>
       <p>Dica: baixe um backup antes, por segurança.</p></div>`;
     return `<div class="card pad stack" id="sync-card"><p class="title">Sincronização</p>
@@ -801,6 +811,8 @@
   }
 
   Object.assign(actions, {
+    mergeStart: () => { S.mergeMode = true; S.mergeError = ''; refreshSyncUI(); const i = document.getElementById('mc-pw'); if (i) i.focus(); },
+    mergeCancel: () => { S.mergeMode = false; S.mergeError = ''; refreshSyncUI(); },
     install: () => doInstall(),
     installDismiss: () => { localStorage.setItem('cofre.installDismissed', '1'); S.installHelp = false; refreshInstall(); },
     connectFromSetup: () => go('connect', { connect: { step: 'email', email: '', from: 'setup', busy: false } }),
@@ -835,6 +847,40 @@
   });
 
   Object.assign(forms, {
+    // Junta o cofre deste aparelho com o da nuvem (que tem outra senha mestra).
+    // Este aparelho passa a usar a chave e a senha mestra do cofre da nuvem; nenhuma senha se perde.
+    mergeCloud: async () => {
+      const pw = document.getElementById('mc-pw').value;
+      S.mergeBusy = true; S.mergeError = ''; refreshSyncUI();
+      try {
+        const remote = await CofreSync.pull();
+        if (!remote) { S.mergeMode = false; S.syncConflict = false; CofreSync.patch({ pending: true }); syncNow(); return; }
+        let raw;
+        try { raw = await CofreCrypto.unwrap(remote.blob.byMaster, pw); }
+        catch { S.mergeError = 'Senha mestra do cofre da nuvem errada.'; return; }
+        const key = await CofreCrypto.importVaultKey(raw);
+        const rdata = await CofreCrypto.decryptJSON(key, remote.blob.data);
+        mergeData(rdata);
+        const st = load();
+        st.byMaster = remote.blob.byMaster;
+        st.masterChanged = remote.blob.masterChanged || 0;
+        st.byPin = null; st.byBio = null; st.pinTries = 0;
+        if (S.raw) S.raw.fill(0);
+        S.key = key; S.raw = raw;
+        st.data = await CofreCrypto.encryptJSON(key, { entries: S.entries, deleted: S.deleted, settings: S.settings });
+        saveStore(st);
+        const v = await CofreSync.push({ v: 1, byMaster: st.byMaster, masterChanged: st.masterChanged, data: st.data }, remote.version);
+        if (v) CofreSync.patch({ version: v, lastSync: Date.now(), pending: false });
+        else { CofreSync.patch({ pending: true }); scheduleSync(); }
+        S.syncConflict = false; S.mergeMode = false;
+        render();
+        toast(`Pronto! ${S.entries.length} senhas no mesmo cofre. Use a senha mestra da nuvem e crie um PIN novo aqui.`);
+      } catch (e) {
+        S.mergeError = 'Não deu: ' + e.message;
+      } finally {
+        S.mergeBusy = false; refreshSyncUI();
+      }
+    },
     connectEmail: async () => {
       const email = document.getElementById('c-email').value.trim();
       S.connect.email = email; S.connect.busy = true; S.error = ''; render();
