@@ -1,85 +1,49 @@
-# Cofre — guardador de senhas
+# Cofre 2 — guardador de senhas
 
-Site que também vira app no celular (PWA). Tudo fica **só no seu aparelho**, criptografado.
-Não tem servidor, não tem conta, nada é enviado pra internet.
+Site que vira app (PWA). **Sem senha mestra**: abre com a digital / PIN do celular
+e com o Windows Hello no notebook. Tudo é criptografado **no aparelho** antes de ir pra nuvem.
+
+Endereço: https://brayansolanoedson.github.io/cofre/
+
+## Como funciona
+
+- **Chave do cofre** (AES-256-GCM) criptografa todas as senhas.
+- **Neste aparelho** ela fica presa à digital (WebAuthn). Se o aparelho suporta a extensão PRF,
+  a chave só sai do chip de segurança depois da digital; se não, fica numa chave não-exportável do navegador,
+  liberada pela digital. Sem digital nem PIN de tela: PIN de 6 números do app.
+- **Na nuvem (Supabase)** vai só o cofre embaralhado + a chave embrulhada pelo **código de recuperação**.
+- O **código de recuperação** (24 letras/números) também gera o id e o token do cofre na nuvem.
+  Com ele dá pra recuperar tudo num aparelho novo. **Guarde fora dos aparelhos.**
+- **Ligar outro aparelho**: Configurações → Ligar outro aparelho → o outro lê o QR (vale 3 min, uma vez só).
 
 ## Arquivos
 
 | Arquivo | O que faz |
 |---|---|
-| `index.html` | A página |
-| `style.css` | O visual (tema escuro) |
-| `crypto.js` | A criptografia (AES-256-GCM + PBKDF2 com 600 mil rodadas, Web Crypto do navegador) |
-| `app.js` | As telas e a lógica |
-| `sw.js` | Faz abrir sem internet |
-| `manifest.webmanifest` + `icons/` | Faz ele virar app instalável |
+| `index.html`, `style.css` | Página e visual (fontes em `fonts/`, sem Google Fonts) |
+| `app.js` | Telas e lógica |
+| `crypto.js` | Criptografia: chave do cofre, digital, código de recuperação, 2 etapas, vazamentos |
+| `sync.js` | Conversa com o Supabase (funções `cofre_get`, `cofre_put`, `cofre_pair_*`) |
+| `config.js` | Endereço e chave pública do Supabase |
+| `supabase-v2.sql` | Cria as tabelas/funções no Supabase (já rodado) |
+| `vendor/qrcode.js` (MIT), `vendor/jsQR.js` (Apache-2.0) | Gerar e ler QR code |
+| `sw.js`, `manifest.webmanifest`, `icons/` | App instalável e funcionando sem internet |
+
+## Extras
+
+- **Saúde das senhas**: repetidas, fracas e vazadas.
+- **Vazamentos**: Have I Been Pwned por k-anonimato — só os 5 primeiros caracteres do hash SHA-1 saem do aparelho.
+- **Códigos de 2 etapas** (TOTP): leia o QR do "app autenticador" do site no formulário.
+- **Lixeira** (30 dias) e **histórico** das últimas 10 senhas de cada conta.
+- **Importar** CSV do Google Senhas / Chrome / Bitwarden.
+- **Logos** dos sites via DuckDuckGo (só o endereço do site sai; dá pra desligar).
+
+## Limites (sincero)
+
+- Não preenche senhas sozinho em outros apps do celular (isso exige app Android nativo).
+- Ninguém especialista auditou o código. Guarde o backup e o código de recuperação.
+- Perdeu todos os aparelhos **e** o código de recuperação = perdeu o cofre (é assim que fica seguro).
 
 ## Testar no PC
 
-Na pasta do projeto, rode no terminal:
-
-```
-python -m http.server 8000
-```
-
-e abra `http://localhost:8000`. (Abrir o `index.html` com duplo clique **não funciona**: a criptografia do navegador exige `localhost` ou `https`.)
-
-## Colocar no ar de graça (GitHub Pages)
-
-1. Crie um repositório no GitHub (ex.: `cofre`). Pode ser **público**: o código não tem nenhuma senha sua, elas ficam só no seu aparelho.
-2. Suba todos os arquivos desta pasta (o `index.html` na raiz).
-3. No repositório: **Settings → Pages → Branch: main / (root) → Save**.
-4. Em 1–2 minutos fica no ar em `https://SEU-USUARIO.github.io/cofre/`.
-
-## Instalar como app no celular (Android)
-
-1. Abra o endereço do GitHub Pages no **Chrome** do celular.
-2. Menu ⋮ → **Adicionar à tela inicial** → **Instalar**.
-3. Vai aparecer o ícone do Cofre igual a um app. Abre em tela cheia e funciona sem internet.
-
-No iPhone: Safari → Compartilhar → **Adicionar à Tela de Início**.
-
-## Sincronizar celular e notebook (Supabase)
-
-Já configurado em `config.js` (projeto Supabase **cofre**, região São Paulo). A tabela é criada pelo `supabase.sql`.
-
-**No primeiro aparelho (onde você já tem senhas):**
-Configurações → Sincronização → **Conectar com e-mail** → abra o e-mail **nesse mesmo aparelho** e toque no link.
-Volte no Cofre, destrave, e ele sobe pra nuvem.
-
-**No segundo aparelho:**
-Abra o Cofre → **Já uso em outro aparelho — puxar da nuvem** → e-mail → toque no link **nesse aparelho**
-→ digite a senha mestra. Depois crie um PIN pra esse aparelho em Configurações.
-
-Como funciona:
-- A nuvem só recebe o cofre **já criptografado**. Nem o Supabase consegue ler.
-- O **PIN e a digital ficam em cada aparelho** e não sobem.
-- Se você mexer nos dois aparelhos, ele junta senha por senha e fica com a alteração mais recente.
-- Sincroniza ao destravar, a cada 1 min com o app aberto e logo depois de salvar.
-- O Supabase grátis manda poucos e-mails de login por hora. Se não chegar, espere uns minutos.
-
-**Continue fazendo backup de vez em quando** (Configurações → Baixar backup).
-
-## Segurança — o que ele faz e o que NÃO faz
-
-O que ele faz:
-- Senha mestra → chave derivada com PBKDF2-SHA256 (600.000 rodadas) → abre a chave do cofre.
-- Cada vez que salva, criptografa tudo de novo com AES-256-GCM e um IV novo.
-- Depois de 5 PINs errados, o PIN é apagado e só a senha mestra abre.
-- Trava sozinho após 2 min sem uso (dá pra mudar).
-- Senha copiada é limpa da área de transferência em 30 s (quando o navegador deixa).
-- CSP bloqueia scripts de fora; não carrega nada de outros sites.
-
-O que ele NÃO protege:
-- **O PIN é só conveniência.** Alguém que copie os arquivos do navegador consegue testar
-  todos os PINs com tempo e um bom computador. Quem protege de verdade é a senha mestra
-  e a trava de tela do seu celular. Se quiser o máximo, desative o PIN em Configurações.
-- Vírus ou app espião no aparelho conseguem ver o que você digita.
-- Não tem recuperação de senha mestra. Esqueceu = perdeu (por isso é seguro).
-- Não foi auditado por especialista. Use pra aprender e, se for guardar coisa crítica,
-  mantenha uma cópia num gerenciador conhecido (Bitwarden) até ter confiança.
-
-## Próximos passos (ideias)
-
-- Importar senhas salvas no Google (arquivo CSV do Google Senhas).
-- Virar app de loja com Capacitor.
+`python -m http.server 8000` nesta pasta e abra `http://localhost:8000`.

@@ -1,6 +1,10 @@
 // Service worker: deixa o Cofre abrir sem internet. Não guarda nenhum dado seu.
-const CACHE = 'cofre-v5';
+const CACHE = 'cofre-2.0.0';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'crypto.js', 'sync.js', 'app.js', 'manifest.webmanifest',
+  'vendor/qrcode.js', 'vendor/jsQR.js',
+  'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2',
+  'fonts/sora-latin-500-normal.woff2', 'fonts/sora-latin-600-normal.woff2', 'fonts/sora-latin-700-normal.woff2',
+  'fonts/jetbrains-mono-latin-500-normal.woff2', 'fonts/jetbrains-mono-latin-600-normal.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -10,7 +14,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
-// Rede primeiro (pega atualizações), cache se estiver offline
+// Rede primeiro (pega atualizações), cache se estiver sem internet
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
