@@ -142,6 +142,15 @@ input::placeholder, textarea::placeholder { color: #6B7380; }
 .link.with-icon svg { width: 22px; height: 22px; }
 .bio-row { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; border-bottom: 1px solid #222832; }
 .bio-ic { width: 42px; height: 42px; border-radius: 12px; background: var(--accent-dark); color: var(--accent); display: grid; place-items: center; flex-shrink: 0; }
+.install-slot { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.btn.install { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: var(--accent-dark); border-color: var(--accent-dark); color: var(--accent); }
+.btn.install svg { width: 18px; height: 18px; }
+.install-help, .install-help.full { text-align: left; }
+.install-help.full { flex-basis: 100%; background: var(--surface2); border-radius: 12px; padding: 12px; }
+.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: #C9CED6; font-size: 14px; line-height: 1.45; }
+.install-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--accent-dark); border-radius: 14px; padding: 10px 8px 10px 14px; }
+.icon-btn.ghost { background: transparent; color: var(--dim); }
+.install-banner .grow { flex: 1 1 150px; }
 .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .label-row .label { margin-top: 0; }
 .sync-badge { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; color: var(--dim); font-size: 12px; font-weight: 500; min-height: 32px; padding: 0 4px; }

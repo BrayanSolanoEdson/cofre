@@ -73,6 +73,7 @@
     warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     finger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v4"/><path d="M8.5 7.5a5 5 0 0 1 8.5 3.5v2"/><path d="M6 11a6 6 0 0 1 1-3.3"/><path d="M6 15v-4"/><path d="M9 18.5c.6-1.3 1-2.8 1-4.5v-3a2 2 0 0 1 4 0v1"/><path d="M17 16c0 1.2-.2 2.4-.6 3.5"/></svg>',
+    download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
     cloud: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8a4 4 0 0 1 0 10H7z"/></svg>',
     erase: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5H9l-7 7 7 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/></svg>',
   };
@@ -109,7 +110,7 @@
 
   // ---------- navegação ----------
   function go(screen, extra = {}) {
-    Object.assign(S, { screen, error: '', confirmDelete: false }, extra);
+    Object.assign(S, { screen, error: '', confirmDelete: false, installHelp: false }, extra);
     render();
     window.scrollTo(0, 0);
   }
@@ -131,6 +132,7 @@
         </form>
         ${CofreSync.enabled() ? '<button class="link" data-action="connectFromSetup">Já uso em outro aparelho — puxar da nuvem</button>' : ''}
         <button class="link" data-action="import">Já tenho um backup — restaurar</button>
+        ${installCard()}
       </section>`;
     return `
       <section class="screen center">
@@ -166,6 +168,7 @@
         <div class="keypad">${keys}</div>
         ${store.byBio ? `<button class="link with-icon" data-action="bio">${icon.finger} Usar digital</button>` : ''}
         <button class="link" data-action="useMaster">Usar senha mestra</button>
+        ${installCard()}
       </section>`;
   }
 
@@ -183,6 +186,7 @@
         </form>
         ${store.byBio ? `<button class="link with-icon" data-action="bio">${icon.finger} Usar digital</button>` : ''}
         ${store.byPin ? '<button class="link" data-action="usePin">Voltar pro PIN</button>' : ''}
+        ${installCard()}
       </section>`;
   }
 
@@ -211,6 +215,7 @@
             <button class="icon-btn" data-action="lock" aria-label="Trancar agora">${icon.lock}</button>
           </div>
         </header>
+        ${installBanner()}
         <label class="search">${icon.search}<span class="sr">Buscar</span>
           <input id="q" type="search" placeholder="Buscar plataforma ou pessoa" value="${esc(S.query)}" autocomplete="off">
         </label>
@@ -317,6 +322,7 @@
           <button class="icon-btn" data-action="back" aria-label="Voltar">${icon.back}</button>
           <h1>Configurações</h1>
         </header>
+        ${installSettingsCard()}
         ${viewSyncCard()}
         <div class="card pad stack">
           <p class="title">Backup</p>
@@ -593,6 +599,72 @@
     },
   };
 
+  // ---------- baixar o app (PWA) ----------
+  let installPrompt = null;
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; refreshInstall(); });
+  window.addEventListener('appinstalled', () => { installPrompt = null; S.installHelp = false; refreshInstall(); toast('App instalado! Abra pelo ícone do Cofre.'); });
+
+  function installHelpHtml() {
+    if (isIOS()) return `<ol class="steps">
+        <li>Abra este site no <b>Safari</b> (no Chrome do iPhone não dá).</li>
+        <li>Toque em <b>Compartilhar</b> (o quadrado com a setinha pra cima).</li>
+        <li>Escolha <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</li></ol>`;
+    if (/android/i.test(navigator.userAgent)) return `<ol class="steps">
+        <li>Abra este site no <b>Chrome</b>.</li>
+        <li>Toque no menu <b>⋮</b> (canto de cima).</li>
+        <li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b> → <b>Instalar</b>.</li></ol>`;
+    return `<ol class="steps">
+        <li>Abra este site no <b>Chrome</b> ou no <b>Edge</b>.</li>
+        <li>Clique no ícone de instalar na barra de endereço (um monitor com setinha) ou no menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b>.</li>
+        <li>O Cofre ganha um atalho na área de trabalho e abre numa janela própria.</li></ol>`;
+  }
+
+  function installCard() {
+    if (isStandalone()) return '<div id="install-slot"></div>';
+    return `<div id="install-slot" class="install-slot">
+      <button class="btn install" data-action="install">${icon.download} Baixar o app</button>
+      ${S.installHelp ? `<div class="card pad install-help">${installHelpHtml()}</div>` : ''}
+    </div>`;
+  }
+
+  function installBanner() {
+    if (isStandalone() || localStorage.getItem('cofre.installDismissed')) return '<div id="install-slot"></div>';
+    return `<div id="install-slot" class="install-banner">
+      <div class="grow"><span class="name">Baixe o app do Cofre</span><span class="sub">Abre mais rápido, em tela cheia e sem internet.</span></div>
+      <button class="btn small teal" data-action="install">Baixar</button>
+      <button class="icon-btn ghost" data-action="installDismiss" aria-label="Fechar aviso">${icon.close}</button>
+      ${S.installHelp ? `<div class="install-help full">${installHelpHtml()}</div>` : ''}
+    </div>`;
+  }
+
+  function installSettingsCard() {
+    if (isStandalone()) return '';
+    return `<div class="card pad stack"><p class="title">App</p>
+      <p class="muted small">Instale o Cofre como app no celular ou no computador. Fica com ícone próprio e abre sem internet.</p>
+      ${installCard()}</div>`;
+  }
+
+  function refreshInstall() {
+    const slot = document.getElementById('install-slot');
+    if (!slot) return;
+    slot.outerHTML = slot.classList.contains('install-banner') || (S.screen === 'vault') ? installBanner() : installCard();
+  }
+
+  async function doInstall() {
+    if (installPrompt) {
+      installPrompt.prompt();
+      const choice = await installPrompt.userChoice.catch(() => null);
+      installPrompt = null;
+      if (choice && choice.outcome === 'dismissed') toast('Tudo bem, dá pra instalar depois.');
+      refreshInstall();
+      return;
+    }
+    S.installHelp = !S.installHelp;
+    refreshInstall();
+  }
+
   // ---------- sincronização ----------
   const tsOf = (e) => e.modified || e.updated || e.created || 0;
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -729,6 +801,8 @@
   }
 
   Object.assign(actions, {
+    install: () => doInstall(),
+    installDismiss: () => { localStorage.setItem('cofre.installDismissed', '1'); S.installHelp = false; refreshInstall(); },
     connectFromSetup: () => go('connect', { connect: { step: 'email', email: '', from: 'setup', busy: false } }),
     connectFromSettings: () => go('connect', { connect: { step: 'email', email: '', from: 'settings', busy: false } }),
     connectBack: () => go(S.connect.from === 'setup' ? 'setup' : 'settings'),
