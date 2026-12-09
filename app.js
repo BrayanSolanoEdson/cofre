@@ -1079,7 +1079,7 @@
   }
   function loadJsQR() {
     if (window.jsQR) return Promise.resolve();
-    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/jsQR.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/jsQR.js?v=2.0.1'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
   async function startScanner(onText) {
     const video = document.getElementById('cam');
@@ -1488,6 +1488,17 @@
 
   // ---------------- início ----------------
   async function boot() {
+    // se o navegador misturou arquivo novo com velho (cache), recarrega uma vez buscando tudo de novo
+    if (typeof CofreSync.pairPut !== 'function' || typeof C.fromRecovery !== 'function') {
+      if (!sessionStorage.getItem('cofre.reloaded')) {
+        sessionStorage.setItem('cofre.reloaded', '1');
+        try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.unregister())); } catch { /* sem service worker */ }
+        try { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); } catch { /* sem cache */ }
+        location.reload();
+        return;
+      }
+    }
+    sessionStorage.removeItem('cofre.reloaded');
     if (!window.crypto || !crypto.subtle) {
       $app.innerHTML = '<section class="screen hero"><div class="hero-top"><h1>Precisa de HTTPS</h1><p class="lead sm">Abra o Cofre pelo endereço https:// (GitHub Pages) ou por localhost.</p></div></section>';
       return;
